@@ -1,0 +1,18 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: monstruo
+nodes:
+- role: control-plane
+  extraPortMappings:
+  - containerPort: 30080
+    hostPort: 80
+    listenAddress: "127.0.0.1"
+- role: worker
+  labels:
+    topology.kubernetes.io/zone: zona-a
+- role: worker
+  labels:
+    topology.kubernetes.io/zone: zona-b
+- role: worker
+  labels:
+    topology.kubernetes.io/zone: zona-c
