@@ -10,7 +10,7 @@ con el patrón app-of-apps.
 
 | Pieza | Qué hace | Versión |
 |---|---|---|
-| kind | 1 control-plane + 3 workers, cada worker en una zona (`zona-a`, `zona-b`, `zona-c`) | — |
+| kind | 1 control-plane + 3 workers, cada worker en una zona (`zona-a`, `zona-b`, `zona-c`) | v1.7.0 |
 | Istio | Implementa Gateway API. El tráfico entra por un `Gateway` y se reparte con `HTTPRoute` | 1.32.2 |
 | Argo CD | Despliega desde este repositorio todo lo que hay en `apps/` | 3.6.6 |
 | Operador ECK | Primera aplicación gestionada por GitOps | chart 3.6.0 |
