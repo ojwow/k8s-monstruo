@@ -97,6 +97,42 @@ huérfanos. Con el finalizer se borran en cascada.
 que sigue mantenida.
 
 **Argo CD no crea releases de Helm.** El operador ECK no aparece en `helm list`: Argo CD renderiza el
+
+## Fase 1: Elasticsearch repartido en 3 zonas
+
+Elasticsearch de 3 nodos desplegado con Argo CD desde `manifests/elasticsearch/`.
+Con `zoneAwareness` (ECK 3.4+), ECK pone un nodo por zona y configura
+`node.attr.zone` y `cluster.routing.allocation.awareness.attributes`. Así, el
+primario y la réplica de cada shard siempre quedan en zonas distintas.
+
+### Prueba: apagar la zona A (`docker stop monstruo-worker`)
+
+| Qué pensaba | Qué pasó | Por qué |
+|---|---|---|
+| Se pondría en rojo y se perderían datos | Amarillo en unos 3 s, sin perder nada | Las réplicas de los shards de la zona A estaban en B y C, y pasaron a ser primarios |
+| — | Verde con solo 2 nodos al cabo de 1 minuto | `index.unassigned.node_left.delayed_timeout` (1 m por defecto): después recrea las réplicas que faltan en los nodos que quedan |
+| Kubernetes se enteraría antes | Elasticsearch, en segundos; Kubernetes, decenas de segundos después (`NodeNotReady`) | Elasticsearch vigila a sus nodos continuamente; el control-plane espera su periodo de gracia |
+| — | El pod siguió mostrándose `Running` unos 5 minutos sin estarlo | La API muestra el último estado que informó el kubelet. A los 300 s lo marca `Terminating` |
+| El pod no se movería, por la zona | Se quedó en `Terminating` y no se recreó en otro nodo | El StatefulSet nunca crea dos pods con la misma identidad, y su PV de `local-path` está atado a ese nodo |
+| Al volver: amarillo y luego verde | Siempre en verde; el nodo volvió en 30–60 s | Ya no faltaban réplicas. Elasticsearch reequilibró (2 shards por nodo) tan rápido que mi muestreo no lo vio |
+
+### Problemas por el camino
+
+- **`git push` rechazado:** había editado el README desde la web de GitHub y las ramas
+  habían divergido. Lo resolví con `git pull --rebase`.
+- **El fichero en una carpeta equivocada:** la Application apuntaba a
+  `manifests/elasticsearch/` y el YAML estaba en `manifests/`.
+- **`docker stop` no encontraba el nodo:** Docker Desktop había cambiado el contexto
+  de Docker a su propio motor. `kubectl` seguía funcionando porque habla con el API
+  server, no con Docker. Lo arreglé con `docker context use default`.
+
+### Lo que aprendí
+
+- `ScheduleAnyway` frente a `DoNotSchedule`: para cargas con estado, mejor un pod en
+  `Pending` que una alta disponibilidad falsa.
+- Si un nodo está `NotReady`, no hay que fiarse del estado de sus pods.
+- La alta disponibilidad de Elasticsearch no depende de mover discos, sino de tener
+  réplicas en otras zonas. En la nube pasa lo mismo: un volumen EBS es zonal.
 chart y gestiona él mismo los recursos.
 
 **Las CRDs de ECK necesitan `ServerSideApply=true`.** Con el modo por defecto, la anotación
